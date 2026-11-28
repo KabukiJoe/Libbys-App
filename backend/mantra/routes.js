@@ -29,7 +29,7 @@ router.post('/mantra/:id/answer', (req, res) => {
 router.post('/mantra/trigger', async (req, res) => {
   try {
     const mantra = await requestMantra();
-    res.json({ id: mantra.id, deadline: mantra.deadline });
+    res.json({ id: mantra.id, openBy: mantra.openBy });
   } catch (err) {
     console.error('Manual mantra trigger failed:', err.message);
     res.status(502).json({ error: err.message });
