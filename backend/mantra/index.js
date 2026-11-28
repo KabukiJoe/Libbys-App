@@ -50,16 +50,18 @@ function expireOpen(now) {
   store.update((data) => {
     const stats = ensureStats(data, now, config.timezone);
     for (const mantra of data.mantras) {
-      if (mantra.status === 'open' && mantra.deadline < now) {
+      const unopenedExpired = mantra.status === 'waiting' && mantra.openBy < now;
+      const answerExpired = mantra.status === 'open' && mantra.deadline < now;
+      if (unopenedExpired || answerExpired) {
         mantra.status = 'failed';
-        mantra.reason = 'timeout';
+        mantra.reason = unopenedExpired ? 'missed' : 'timeout';
         recordResult(stats, false);
       }
     }
   });
 }
 
-// Requests a mantra from Kindroid, stores it with a deadline and notifies the phone.
+// Requests a mantra from Kindroid, stores it with an opening window and notifies the phone.
 async function requestMantra() {
   const text = await askKin({ groupId: process.env.KINDROID_MANTRA_GROUP_ID, message: config.prompt });
   const now = Date.now();
@@ -67,16 +69,36 @@ async function requestMantra() {
     id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
     text,
     receivedAt: now,
-    deadline: now + config.answerMs,
-    status: 'open',
+    openBy: now + config.openWindowMs,
+    status: 'waiting',
   };
   store.update((data) => {
     data.mantras.push(mantra);
     data.mantras = data.mantras.slice(-config.keepMantras);
   });
-  console.log(`New mantra ${mantra.id}, due by ${formatLocal(mantra.deadline, config)}`);
+  console.log(`New mantra ${mantra.id}, available until ${formatLocal(mantra.openBy, config)}`);
   await push.notifyAll({ title: 'Memo', body: 'You have a new notification' });
   return mantra;
+}
+
+function openMantra(id) {
+  const now = Date.now();
+  expireOpen(now);
+  return store.update((data) => {
+    const mantra = data.mantras.find((m) => m.id === id);
+    if (!mantra) return null;
+    if (mantra.status === 'open') {
+      return { id: mantra.id, text: mantra.text, deadline: mantra.deadline, now };
+    }
+    if (mantra.status !== 'waiting') {
+      return { error: 'Already answered or expired', status: mantra.status };
+    }
+
+    mantra.status = 'open';
+    mantra.openedAt = now;
+    mantra.deadline = now + config.answerMs;
+    return { id: mantra.id, text: mantra.text, deadline: mantra.deadline, now };
+  });
 }
 
 async function fireDueSlot(now) {
@@ -169,11 +191,13 @@ function getStatus() {
   expireOpen(now);
   const data = store.load();
   const open = data.mantras.find((m) => m.status === 'open');
+  const waiting = open ? null : data.mantras.find((m) => m.status === 'waiting');
 
   // Deliberately nothing about today's schedule: when and how many mantras come must stay a surprise.
   return {
     now,
     open: open ? { id: open.id, text: open.text, deadline: open.deadline } : null,
+    available: waiting ? { id: waiting.id, openBy: waiting.openBy } : null,
     stats: publicStats(data.stats),
   };
 }
@@ -199,4 +223,4 @@ function answerMantra(id, answer) {
   });
 }
 
-module.exports = { startScheduler, getStatus, answerMantra, requestMantra, isCorrect };
+module.exports = { startScheduler, getStatus, openMantra, answerMantra, requestMantra, isCorrect };

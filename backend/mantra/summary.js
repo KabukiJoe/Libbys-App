@@ -8,7 +8,7 @@ function getReadySummaries({ schedule, mantras, stats, summarySent, now, timezon
   if (
     schedule.date !== date ||
     schedule.slots.some((slot) => !TERMINAL_SLOT_STATUSES.has(slot.status)) ||
-    mantras.some((mantra) => mantra.status === 'open')
+    mantras.some((mantra) => mantra.status === 'open' || mantra.status === 'waiting')
   ) {
     return [];
   }

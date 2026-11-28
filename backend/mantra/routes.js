@@ -1,11 +1,18 @@
 const express = require('express');
-const { getStatus, answerMantra, requestMantra } = require('./index');
+const { getStatus, openMantra, answerMantra, requestMantra } = require('./index');
 const push = require('./push');
 
 const router = express.Router();
 
 router.get('/mantra', (req, res) => {
   res.json(getStatus());
+});
+
+router.post('/mantra/:id/open', (req, res) => {
+  const result = openMantra(req.params.id);
+  if (!result) return res.status(404).json({ error: 'Mantra not found' });
+  if (result.error) return res.status(409).json(result);
+  res.json(result);
 });
 
 router.post('/mantra/:id/answer', (req, res) => {

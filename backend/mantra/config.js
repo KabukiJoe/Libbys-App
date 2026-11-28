@@ -7,6 +7,7 @@ module.exports = {
   minCount: 3,
   maxCount: 5,
   gapMs: 60 * 60 * 1000, // at least this far apart
+  openWindowMs: 60 * 60 * 1000, // time to open a notified mantra
   answerMs: 5 * 60 * 1000, // time to type the mantra
   maxTries: 3, // attempts to fetch a mantra from Kindroid before giving up on a slot
   keepMantras: 100,

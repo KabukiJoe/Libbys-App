@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { answerMantra, getMantra, storePassword, UnauthorizedError } from '../../api.js';
+import { answerMantra, getMantra, openMantra, storePassword, UnauthorizedError } from '../../api.js';
 import ActionButton from '../../components/ActionButton.jsx';
 import Header from '../../components/Header.jsx';
 import { enablePush, pushPermission } from './push.js';
@@ -24,6 +24,7 @@ export default function MantraScreen({ onHome, onLocked }) {
   const [permission, setPermission] = useState(null); // null until checked
   const [pushError, setPushError] = useState('');
   const clockOffset = useRef(0); // server time minus phone time
+  const openingId = useRef(null);
 
   const handleError = useCallback(
     (err) => {
@@ -63,6 +64,26 @@ export default function MantraScreen({ onHome, onLocked }) {
   useEffect(() => {
     pushPermission().then(setPermission);
   }, []);
+
+  useEffect(() => {
+    const available = status?.available;
+    if (result || !available || openingId.current === available.id) return;
+
+    openingId.current = available.id;
+    openMantra(available.id)
+      .then((opened) => {
+        clockOffset.current = opened.now - Date.now();
+        setStatus((current) =>
+          current?.available?.id === available.id ? { ...current, open: opened, available: null } : current,
+        );
+      })
+      .catch((err) => {
+        if (!handleError(err)) setLoadError(err.message);
+      })
+      .finally(() => {
+        openingId.current = null;
+      });
+  }, [status, result, handleError]);
 
   const open = result ? null : status?.open;
   const remaining = open ? open.deadline - (now + clockOffset.current) : 0;

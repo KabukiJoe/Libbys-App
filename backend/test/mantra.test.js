@@ -4,10 +4,62 @@ const { DateTime } = require('luxon');
 const config = require('../mantra/config');
 const { planDay, planSlots, localDay } = require('../mantra/plan');
 const { ensureStats, recordResult, publicStats } = require('../mantra/stats');
-const { isCorrect } = require('../mantra');
+const { isCorrect, openMantra } = require('../mantra');
+const store = require('../store');
 
 const berlin = (iso) => DateTime.fromISO(iso, { zone: 'Europe/Berlin' }).toMillis();
 const hour = (ms) => DateTime.fromMillis(ms, { zone: 'Europe/Berlin' }).toFormat('HH:mm');
+
+function withStoreData(data, callback) {
+  const load = store.load;
+  const update = store.update;
+  store.load = () => data;
+  store.update = (fn) => fn(data);
+  try {
+    callback();
+  } finally {
+    store.load = load;
+    store.update = update;
+  }
+}
+
+test('opening a waiting mantra starts its five-minute answer timer', () => {
+  const receivedAt = berlin('2026-06-15T12:00');
+  const mantra = { id: 'm1', text: 'I am calm.', receivedAt, openBy: receivedAt + config.openWindowMs, status: 'waiting' };
+  const data = { mantras: [mantra], stats: {} };
+  const originalNow = Date.now;
+  Date.now = () => receivedAt + 30 * 60 * 1000;
+  try {
+    withStoreData(data, () => {
+      const opened = openMantra('m1');
+      assert.strictEqual(mantra.status, 'open');
+      assert.strictEqual(mantra.openedAt, receivedAt + 30 * 60 * 1000);
+      assert.strictEqual(mantra.deadline, mantra.openedAt + config.answerMs);
+      assert.strictEqual(opened.deadline, mantra.deadline);
+    });
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test('a waiting mantra expires after its one-hour opening window', () => {
+  const receivedAt = berlin('2026-06-15T12:00');
+  const mantra = { id: 'm2', text: 'I am calm.', receivedAt, openBy: receivedAt + config.openWindowMs, status: 'waiting' };
+  const data = { mantras: [mantra], stats: {} };
+  const originalNow = Date.now;
+  Date.now = () => mantra.openBy + 1;
+  try {
+    withStoreData(data, () => {
+      const result = openMantra('m2');
+      assert.deepStrictEqual(result, { error: 'Already answered or expired', status: 'failed' });
+      assert.strictEqual(mantra.reason, 'missed');
+      assert.strictEqual(data.stats.daily.failed, 1);
+      assert.strictEqual(data.stats.weekly.failed, 1);
+    });
+  } finally {
+    Date.now = originalNow;
+  }
+});
 
 test('daily stats reset at local midnight while weekly stats reset on Monday', () => {
   const data = {};

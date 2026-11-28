@@ -35,7 +35,7 @@ test('notifyAll sends to all tokens with mantra options', async () => {
   assert.deepStrictEqual(msg.notification, PAYLOAD);
   assert.deepStrictEqual(msg.data, { open: 'mantra' });
   assert.strictEqual(msg.android.priority, 'high');
-  assert.strictEqual(msg.android.ttl, 300000);
+  assert.strictEqual(msg.android.ttl, 60 * 60 * 1000);
   assert.strictEqual(msg.android.notification.channelId, 'mantra');
 });
 

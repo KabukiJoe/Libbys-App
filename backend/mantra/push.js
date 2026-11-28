@@ -1,4 +1,5 @@
 const defaultStore = require('../store');
+const config = require('./config');
 
 const INVALID_TOKEN_CODES = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
 
@@ -34,8 +35,8 @@ function createPush({ messaging, store }) {
         tokens,
         notification: { title, body },
         data: { open: 'mantra' },
-        // TTL: a mantra notification is useless after the answer time is over.
-        android: { priority: 'high', ttl: 300000, notification: { channelId: 'mantra' } },
+        // Keep the notification available for the time allowed to open its mantra.
+        android: { priority: 'high', ttl: config.openWindowMs, notification: { channelId: 'mantra' } },
       });
     } catch (err) {
       console.error('Push failed:', err.message);

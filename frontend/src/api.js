@@ -58,6 +58,13 @@ export function getMantra() {
   return request('/api/mantra');
 }
 
+export function openMantra(id) {
+  return request(`/api/mantra/${encodeURIComponent(id)}/open`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
 export function answerMantra(id, answer) {
   return request(`/api/mantra/${encodeURIComponent(id)}/answer`, {
     method: 'POST',

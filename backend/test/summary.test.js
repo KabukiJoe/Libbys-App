@@ -22,12 +22,15 @@ function input(overrides = {}) {
   };
 }
 
-test('daily and Sunday weekly summaries wait for all slots and open mantras to finish', () => {
+test('daily and Sunday weekly summaries wait for all slots and active or unopened mantras to finish', () => {
   assert.deepStrictEqual(getReadySummaries(input({
     schedule: { date: '2026-06-21', slots: [{ status: 'pending' }] },
   })), []);
   assert.deepStrictEqual(getReadySummaries(input({
     mantras: [{ status: 'open' }],
+  })), []);
+  assert.deepStrictEqual(getReadySummaries(input({
+    mantras: [{ status: 'waiting' }],
   })), []);
 });
 
